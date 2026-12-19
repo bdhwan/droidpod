@@ -230,8 +230,9 @@ public class MainActivity extends Activity {
         getWindow().setBackgroundDrawable(new ColorDrawable(BG));
         // The recents thumbnail would show the pairing code to anything that
         // can capture the screen while the app switcher is open.
+        // Local fork: the owner lets their own automation capture this screen
+        // (adb screencap / screen recording), so FLAG_SECURE is not set.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
-        else if (Build.VERSION.SDK_INT >= 30) secure(getWindow());
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -1846,7 +1847,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton(R.string.action_close, null)
                 .setNegativeButton(R.string.action_clear, (d, w) -> confirmClearActivity())
                 .create();
-        if (Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 33) secure(dialog.getWindow());
+        // Local fork: FLAG_SECURE not set on the activity dialog either.
         dialog.show();
         activityDialog = dialog;
         Button clear = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
