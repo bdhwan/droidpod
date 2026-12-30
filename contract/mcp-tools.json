@@ -15,11 +15,17 @@
         "description": "Current screen tree (passwords hidden; JSON returns nodes[].node_id). Rarely needed right after an input tool.",
         "inputSchema": {
           "properties": {
+            "filter": {
+              "description": "For portal_full: hide nodes under 1% visible (default true).",
+              "type": "boolean"
+            },
             "format": {
-              "description": "Default compact.",
+              "description": "Default compact. portal_flat / portal_full: Mobilerun Portal–style trees (with phone_state).",
               "enum": [
                 "compact",
-                "json"
+                "json",
+                "portal_flat",
+                "portal_full"
               ],
               "type": "string"
             },
@@ -695,6 +701,38 @@
           "type": "object"
         },
         "name": "phone_wait"
+      },
+      {
+        "description": "Mobilerun Portal–style keyboard: command input (base64 UTF-8 text, clear default true), clear, or key (Android keyCode, e.g. 66=ENTER). Prefer the DroidPod keyboard IME enabled on the device; falls back to accessibility set-text when focused.",
+        "inputSchema": {
+          "properties": {
+            "base64_text": {
+              "description": "UTF-8 text for command input.",
+              "type": "string"
+            },
+            "clear": {
+              "description": "Default true for input.",
+              "type": "boolean"
+            },
+            "command": {
+              "enum": [
+                "input",
+                "clear",
+                "key"
+              ],
+              "type": "string"
+            },
+            "key_code": {
+              "description": "For command key.",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "command"
+          ],
+          "type": "object"
+        },
+        "name": "phone_portal_keyboard"
       },
       {
         "description": "System action (back, home, recents, notifications, quick_settings, dismiss_notifications, wake, lock). wake also opens a lock screen that needs no PIN; if credential_required, the user must unlock. lock turns the screen off and locks, and you may be unable to undo it: only when the user asks.",

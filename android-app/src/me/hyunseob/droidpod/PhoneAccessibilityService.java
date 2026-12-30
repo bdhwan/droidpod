@@ -61,6 +61,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
     public static volatile PhoneAccessibilityService instance;
     /** Package of the last window-state event. Only a fallback; see {@link #foregroundPackage}. */
     public static volatile String lastPackage = "";
+    /** Activity class from the last {@link AccessibilityEvent#TYPE_WINDOW_STATE_CHANGED}. */
+    volatile String lastActivityClass = "";
 
     private static final int SETTLE_QUIET_MS = 220;
     private static final int SETTLE_CHURN_MS = 450;
@@ -152,6 +154,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
             if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != null
                     && !LockScreenActivity.class.getName().equals(str(event.getClassName()))) {
                 lastPackage = pkg;
+                CharSequence cls = event.getClassName();
+                if (cls != null) lastActivityClass = cls.toString();
             }
             // A protected secondary window can appear without changing the foreground package.
             screenHold.checkWindow(pkg);
@@ -347,7 +351,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             "text", "desc", "hint", "text_regex", "res_id", "class", "within", "index");
     private static final Set<String> TYPE_SELECTOR_HINT_KEYS = keys(
             "desc", "hint", "text_regex", "res_id", "class", "within", "index");
-    private static final Set<String> GET_TREE_KEYS = keys("format", "only_interactive", "max_nodes", "settle");
+    private static final Set<String> GET_TREE_KEYS = keys("format", "only_interactive", "max_nodes", "settle", "filter");
     private static final Set<String> FIND_KEYS = keys(
             "text", "desc", "hint", "text_regex", "res_id", "class", "within", "index", "max", "settle");
     private static final Set<String> CLICK_KEYS = keys(
@@ -1726,15 +1730,58 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     public JSONObject getTree(JSONObject p) throws Exception {
         rejectUnknownKeys(p, GET_TREE_KEYS, false, "phone_get_tree", null);
+        String fmt = p.optString("format", "compact");
         if (hasValue(p, "format")) {
-            Object fmt = p.opt("format");
-            if (!(fmt instanceof String) || (!"compact".equals(fmt) && !"json".equals(fmt))) {
-                throw BridgeException.failed("invalid_args", "format must be compact or json.");
+            Object fmtObj = p.opt("format");
+            if (!(fmtObj instanceof String)) {
+                throw BridgeException.failed("invalid_args", "format must be a string.");
             }
+        }
+        if ("portal_flat".equals(fmt) || "portal_full".equals(fmt)) {
+            SettleMode mode = parseSettle(p, false);
+            steadyScreen(mode);
+            return new JSONObject().put("screen", capturePortal(p, "portal_full".equals(fmt)));
+        }
+        if (hasValue(p, "format") && !"compact".equals(fmt) && !"json".equals(fmt)) {
+            throw BridgeException.failed("invalid_args", "format must be compact, json, portal_flat, or portal_full.");
         }
         SettleMode mode = parseSettle(p, false);
         steadyScreen(mode);
         return new JSONObject().put("screen", captureScreen(p));
+    }
+
+    private JSONObject capturePortal(JSONObject p, boolean full) throws Exception {
+        boolean filter = p.optBoolean("filter", true);
+        AccessibilityNodeInfo root = getActiveRoot();
+        int[] size = screenSize();
+        Rect screen = new Rect(0, 0, size[0], size[1]);
+        JSONObject out = new JSONObject();
+        out.put("format", full ? "portal_full" : "portal_flat");
+        out.put("package", foregroundPackage());
+        out.put("screen_on", isScreenOn());
+        out.put("is_locked", isLocked());
+        String blocked = sensitiveOnScreen(windowsSafe());
+        if (blocked != null) {
+            out.put("error", "blocked_app");
+            out.put("blocked_package", blocked);
+            out.put(full ? "a11y_tree" : "elements", full ? JSONObject.NULL : new JSONArray());
+            out.put("phone_state", A11yPortalTree.phoneState(this));
+            return out;
+        }
+        if (root == null) {
+            out.put("error", "no_active_window");
+            out.put(full ? "a11y_tree" : "elements", full ? JSONObject.NULL : new JSONArray());
+            out.put("phone_state", A11yPortalTree.phoneState(this));
+            return out;
+        }
+        if (full) {
+            JSONObject tree = A11yPortalTree.buildFullTree(root, screen, filter);
+            out.put("a11y_tree", tree == null ? JSONObject.NULL : tree);
+        } else {
+            out.put("elements", A11yPortalTree.buildFlatTree(root, screen));
+        }
+        out.put("phone_state", A11yPortalTree.phoneState(this));
+        return out;
     }
 
     /**
@@ -5266,6 +5313,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * whose screen lock is None only goes dark.
      */
     private JSONObject lockPhone() throws Exception {
+        android.util.Log.i("PhoneAccessibilityService",
+                "lockPhone: GLOBAL_ACTION_LOCK_SCREEN (remote phone_global_action lock or RPC global_action)");
         // Nothing that keeps or marks the screen for an agent belongs on a locked phone.
         screenHold.cancel();
         if (!performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)) {
@@ -5308,5 +5357,52 @@ public class PhoneAccessibilityService extends AccessibilityService {
         } catch (Exception ignored) {
         }
         return pm.isInteractive();
+    }
+
+    // ---------------------------------------------------------------- portal / local adb exports
+
+    AccessibilityNodeInfo activeRootForExport() {
+        return getActiveRoot();
+    }
+
+    Rect screenBoundsForExport() {
+        int[] size = screenSize();
+        return new Rect(0, 0, size[0], size[1]);
+    }
+
+    public boolean isImeVisible() {
+        return imeBounds(windowsSafe()) != null;
+    }
+
+    AccessibilityNodeInfo getFocusedElementForExport() {
+        AccessibilityNodeInfo f = focusedInput();
+        if (f != null) return f;
+        try {
+            f = findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+            if (f != null) return f;
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    /** Fallback keyboard input when the DroidPod IME is not selected (adb / portal compat). */
+    boolean setFocusedText(String text, boolean clear) throws BridgeException {
+        guardInput(false);
+        AccessibilityNodeInfo field = focusedInput();
+        if (field == null) return false;
+        String value = clear ? text : ScreenTree.realText(field) + text;
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
+        boolean ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+        if (!ok) {
+            try {
+                JSONObject p = new JSONObject().put("text", text).put("append", !clear);
+                typeText(p, now() + 5000);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+        return true;
     }
 }

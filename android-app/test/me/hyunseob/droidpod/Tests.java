@@ -15,6 +15,7 @@ public final class Tests {
         MainUiTest.run();
         SelectorTest.run();
         ListMergeTest.run();
+        ProviderAccessPolicyTest.run();
         System.out.println(Check.checks + " checks, " + Check.failures + " failed");
         if (Check.failures > 0) System.exit(1);
     }

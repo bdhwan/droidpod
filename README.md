@@ -159,12 +159,43 @@ and can request a screenshot when it needs visual context.
   from the app, or when an agent with control access asks for it. It accepts only a newer DroidPod
   signed with the same key. Both the check and updates by agents can be switched off in **Settings → Updates**.
 
+## Local adb API (Mobilerun Portal compatibility)
+
+When the phone is connected over USB, `adb` can read the accessibility tree and drive the **DroidPod keyboard** IME without MCP. Only the shell user, root, or DroidPod itself may call the ContentProvider.
+
+Enable and select the keyboard (after installing the APK):
+
+```bash
+adb shell ime enable me.hyunseob.droidpod/.DroidPodKeyboardIME
+adb shell ime set me.hyunseob.droidpod/.DroidPodKeyboardIME
+```
+
+Read state (JSON in the `result` column):
+
+```bash
+adb shell content query --uri content://me.hyunseob.droidpod/ping
+adb shell content query --uri content://me.hyunseob.droidpod/a11y_tree
+adb shell content query --uri 'content://me.hyunseob.droidpod/a11y_tree_full?filter=false'
+adb shell content query --uri content://me.hyunseob.droidpod/phone_state
+adb shell content query --uri content://me.hyunseob.droidpod/state
+```
+
+Type UTF-8 text (base64) and send keys:
+
+```bash
+adb shell content insert --uri content://me.hyunseob.droidpod/keyboard/input --bind base64_text:s:"SGVsbG8g7Yq4" --bind clear:b:true
+adb shell content insert --uri content://me.hyunseob.droidpod/keyboard/key --bind key_code:i:66
+adb shell content insert --uri content://me.hyunseob.droidpod/click/index --bind index:i:3
+```
+
+Over MCP, use `phone_get_tree` with `format: "portal_flat"` or `"portal_full"` and `phone_portal_keyboard` for the same keyboard commands. See [MCP tools](docs/tools.md).
+
 ## Documentation
 
 | Guide | Contents |
 | --- | --- |
 | [Setup and troubleshooting](docs/setup.md) | Permissions, Tailscale policy, client setup, Device Flow and updates |
-| [MCP tools](docs/tools.md) | All 23 tools, selectors, list reading, scripts, screen trees, action results and safety checks |
+| [MCP tools](docs/tools.md) | MCP tools, Portal-style trees, selectors, scripts, and safety checks |
 | [Notification webhook](docs/webhook.md) | App filters, payloads and signature verification |
 | [Security and privacy](docs/security.md) | OAuth scopes, pairing, token lifetime and data protection |
 | [Development](docs/development.md) | Architecture, tests, APK builds, signing and releases |

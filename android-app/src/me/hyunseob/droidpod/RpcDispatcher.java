@@ -36,14 +36,14 @@ final class RpcDispatcher {
     static final String PARAM_CALLER_ID = "_caller_id";
     private static final Set<String> MUTATING = new HashSet<>(Arrays.asList(
             "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action", "open_app", "open_url",
-            "reply_notification", "read_list", "update"));
+            "reply_notification", "read_list", "update", "portal_keyboard"));
     private static final Set<String> OVERLAY_ACTIONS = new HashSet<>(Arrays.asList(
             "get_tree", "screenshot", "wait", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action",
-            "open_app", "open_url", "read_list", "update"));
+            "open_app", "open_url", "read_list", "update", "portal_keyboard"));
 
     /** Actions that capture or touch whatever is on screen right now. */
     private static final Set<String> SCREEN_INPUTS = new HashSet<>(Arrays.asList(
-            "screenshot", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "read_list"));
+            "screenshot", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "read_list", "portal_keyboard"));
     // The condition can clear before the input returns; the original refusal still ends the hold.
     private static final Set<String> HOLD_CANCELLATIONS = new HashSet<>(Arrays.asList(
             "paused", "screen_off", "device_locked", "blocked_app", "protected_ui", "blocked_notification"));
@@ -572,8 +572,36 @@ final class RpcDispatcher {
         if ("read_list".equals(action)) {
             return ax.readList(p, deadline);
         }
+        if ("portal_keyboard".equals(action)) {
+            return portalKeyboard(p, ax);
+        }
 
         throw BridgeException.notSent("unknown_action", "Unknown action: " + action);
+    }
+
+    private static final Set<String> PORTAL_KEYBOARD_KEYS = new HashSet<>(Arrays.asList(
+            "command", "base64_text", "clear", "key_code"));
+
+    private JSONObject portalKeyboard(JSONObject p, PhoneAccessibilityService ax) throws Exception {
+        PhoneAccessibilityService.rejectUnknownKeys(p, PORTAL_KEYBOARD_KEYS, true, "phone_portal_keyboard", null);
+        String cmd = p.optString("command", "input");
+        DeviceApiResponse r;
+        if ("clear".equals(cmd)) {
+            r = LocalDeviceApi.keyboardClear(ctx);
+        } else if ("key".equals(cmd)) {
+            r = LocalDeviceApi.keyboardKey(ctx, p.optInt("key_code", 0));
+        } else {
+            r = LocalDeviceApi.keyboardInput(ctx, p.optString("base64_text", ""), p.optBoolean("clear", true));
+        }
+        JSONObject out = new JSONObject();
+        JSONObject parsed = new JSONObject(r.json);
+        if ("success".equals(parsed.optString("status"))) {
+            out.put("outcome", BridgeException.SENT);
+            out.put("result", parsed.opt("result"));
+        } else {
+            throw BridgeException.notSent("keyboard_failed", parsed.optString("error", "keyboard failed"));
+        }
+        return out;
     }
 
     private JSONObject listApps(String query) throws Exception {

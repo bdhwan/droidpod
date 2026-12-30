@@ -45,7 +45,8 @@ var toolActions = map[string]toolSpec{
 	"phone_update":     {"update", true, screenControl, false},
 	"phone_script":     {"", false, screenControl, true},
 	"phone_run_script": {"", false, screenControl, true},
-	"phone_scripts":    {"", false, screenNone, true},
+	"phone_scripts":          {"", false, screenNone, true},
+	"phone_portal_keyboard":  {"portal_keyboard", true, screenControl, false},
 }
 
 // readOnlyTools is the tool list for a token without the control scope.
@@ -122,7 +123,9 @@ var mcpTools = []map[string]any{
 		"name":        "phone_get_tree",
 		"description": "Current screen tree (passwords hidden; JSON returns nodes[].node_id). Rarely needed right after an input tool.",
 		"inputSchema": schema(nil, map[string]any{
-			"format":           enumProp("Default compact.", "compact", "json"),
+			"format": enumProp("Default compact. portal_flat / portal_full: Mobilerun Portal–style trees (with phone_state).",
+				"compact", "json", "portal_flat", "portal_full"),
+			"filter":           prop("boolean", "For portal_full: hide nodes under 1% visible (default true)."),
 			"only_interactive": prop("boolean", "Default true."),
 			"max_nodes":        prop("integer", "Default 120 (10-300)."),
 			"settle":           settleProp,
@@ -285,6 +288,16 @@ var mcpTools = []map[string]any{
 			"timeout_ms":  prop("integer", "Default 5000 (max 10000)."),
 			"return_tree": returnTreeProp,
 			"settle":      settleProp,
+		}),
+	},
+	{
+		"name":        "phone_portal_keyboard",
+		"description": "Mobilerun Portal–style keyboard: command input (base64 UTF-8 text, clear default true), clear, or key (Android keyCode, e.g. 66=ENTER). Prefer the DroidPod keyboard IME enabled on the device; falls back to accessibility set-text when focused.",
+		"inputSchema": schema([]string{"command"}, map[string]any{
+			"command":     enumProp("", "input", "clear", "key"),
+			"base64_text": prop("string", "UTF-8 text for command input."),
+			"clear":       prop("boolean", "Default true for input."),
+			"key_code":    prop("integer", "For command key."),
 		}),
 	},
 	{

@@ -125,6 +125,9 @@
     <string name="action_new">New</string>
     <string name="action_share">Share</string>
     <string name="action_unlock">Unlock</string>
+    <string name="keyboard_ime_label">DroidPod keyboard</string>
+    <string name="keyboard_on">DroidPod keyboard active</string>
+    <string name="switch_keyboard">Switch keyboard</string>
     <string name="pairing_code_hint">Enter this code on the browser consent page when connecting a new client.</string>
     <string name="pairing_lock_less_than_minute">Pairing is locked for less than a minute after wrong codes. If that was not you, someone else is guessing.</string>
     <plurals name="pairing_lock_minutes">

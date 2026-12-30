@@ -129,5 +129,24 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".DroidPodKeyboardIME"
+            android:exported="true"
+            android:label="@string/keyboard_ime_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/method" />
+        </service>
+
+        <provider
+            android:name=".DroidPodContentProvider"
+            android:authorities="me.hyunseob.droidpod"
+            android:exported="true"
+            android:grantUriPermissions="false" />
+
     </application>
 </manifest>
