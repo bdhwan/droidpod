@@ -5313,7 +5313,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * whose screen lock is None only goes dark.
      */
     private JSONObject lockPhone() throws Exception {
-        Log.i(TAG, "lockPhone: GLOBAL_ACTION_LOCK_SCREEN (remote phone_global_action lock or RPC global_action)");
+        android.util.Log.i("PhoneAccessibilityService",
+                "lockPhone: GLOBAL_ACTION_LOCK_SCREEN (remote phone_global_action lock or RPC global_action)");
         // Nothing that keeps or marks the screen for an agent belongs on a locked phone.
         screenHold.cancel();
         if (!performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)) {
