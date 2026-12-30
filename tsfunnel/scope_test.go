@@ -74,6 +74,7 @@ func TestReadOnlyScopeCannotControl(t *testing.T) {
 		"phone_drag":               {"x1": 10, "y1": 20, "x2": 100, "y2": 200},
 		"phone_pinch":              {"scale": 2.0},
 		"phone_key":                {"key": "enter"},
+		"phone_portal_keyboard":    {"command": "clear"},
 		"phone_global_action":      {"action": "home"},
 		"phone_open_app":           {"package": "com.example"},
 		"phone_open_url":           {"url": "https://example.com"},

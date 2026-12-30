@@ -18,7 +18,7 @@ var (
 	actionAllowedKeys = map[string]map[string]bool{
 		"status":             keySet(),
 		"update":             keySet(),
-		"get_tree":           keySet("format", "only_interactive", "max_nodes", "settle"),
+		"get_tree":           keySet("format", "only_interactive", "max_nodes", "settle", "filter"),
 		"screenshot":         keySet("max_width", "quality", "grid", "grid_step", "center_x", "center_y", "zoom", "coord_space", "screenshot_id", "crop"),
 		"click":              keySet("node_id", "text", "desc", "hint", "text_regex", "res_id", "class", "within", "index", "x", "y", "coord_space", "screenshot_id", "long_click", "double_click", "return_screenshot", "return_tree", "settle"),
 		"clipboard":          keySet("action", "text"),
@@ -29,6 +29,7 @@ var (
 		"key":                keySet("key", "repeat", "return_tree", "settle"),
 		"wait":               keySet("text", "text_gone", "exact", "package", "desc", "hint", "text_regex", "res_id", "class", "within", "timeout_ms", "return_tree", "settle"),
 		"global_action":      keySet("action", "return_tree", "settle"),
+		"portal_keyboard":    keySet("command", "base64_text", "clear", "key_code"),
 		"list_apps":          keySet("query"),
 		"open_app":           keySet("app", "timeout_ms", "return_tree", "settle"),
 		"open_url":           keySet("url", "allow_deep_link", "wait_package", "timeout_ms", "return_tree", "settle"),
@@ -400,7 +401,10 @@ func checkActionArgs(action, ctx string, m map[string]any) string {
 		return ""
 
 	case "get_tree":
-		if _, _, msg := checkEnum(m, "format", "compact", "json"); msg != "" {
+		if _, _, msg := checkEnum(m, "format", "compact", "json", "portal_flat", "portal_full"); msg != "" {
+			return msg
+		}
+		if _, _, msg := checkBool(m, "filter"); msg != "" {
 			return msg
 		}
 		if _, _, msg := checkBool(m, "only_interactive"); msg != "" {
@@ -922,6 +926,24 @@ func checkActionArgs(action, ctx string, m map[string]any) string {
 			}
 		}
 		if _, _, msg := checkBool(m, "return_tree"); msg != "" {
+			return msg
+		}
+
+	case "portal_keyboard":
+		_, ok, msg := checkEnum(m, "command", "input", "clear", "key")
+		if msg != "" {
+			return msg
+		}
+		if !ok {
+			return "command is required."
+		}
+		if _, _, msg := checkBool(m, "clear"); msg != "" {
+			return msg
+		}
+		if _, _, msg := checkString(m, "base64_text"); msg != "" {
+			return msg
+		}
+		if _, _, msg := checkInt(m, "key_code"); msg != "" {
 			return msg
 		}
 

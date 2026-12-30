@@ -128,7 +128,7 @@ var activityCodes = func() map[string]bool {
 		"device_locked", "duplicate_suspected", "field_changed", "gesture_cancelled", "gesture_rejected", "gesture_timeout",
 		"global_action_failed", "ime_action_failed", "ime_changed", "ime_password", "ime_text_incomplete",
 		"ime_text_unavailable", "ime_unsupported", "ime_unverified", "in_flight", "insufficient_scope", "internal_error",
-		"invalid_args", "invalid_regex", "invalid_url", "launch_failed", "no_active_window",
+		"invalid_args", "invalid_regex", "invalid_url", "keyboard_failed", "launch_failed", "no_active_window",
 		"no_focused_field", "no_handler", "no_ime_action", "no_list", "no_match", "no_pinch_area", "no_screenshot",
 		"no_scroll_area", "node_disabled", "not_editable", "not_replyable", "not_scrollable", "not_visible",
 		"notification_changed", "notification_gone", "notification_listener_disabled",
