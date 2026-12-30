@@ -57,6 +57,7 @@ final class A11yPortalTree {
     private static void collectFlat(AccessibilityNodeInfo node, Rect screen, List<IndexedElement> elements,
             JSONArray out, int[] nextIndex, int depth, Set<Integer> path) throws Exception {
         if (node == null || depth > MAX_DEPTH) return;
+        if (PhoneAccessibilityService.isActivityLogNode(node)) return;
         int key = System.identityHashCode(node);
         if (path.contains(key)) return;
         path.add(key);
@@ -115,6 +116,7 @@ final class A11yPortalTree {
     private static JSONObject nodeFullJson(AccessibilityNodeInfo node, Rect screenBounds, int depth,
             Set<Integer> path) throws Exception {
         if (node == null || depth > MAX_DEPTH) return null;
+        if (PhoneAccessibilityService.isActivityLogNode(node)) return null;
         int key = System.identityHashCode(node);
         if (path.contains(key)) return null;
         path.add(key);
@@ -177,6 +179,7 @@ final class A11yPortalTree {
     }
 
     static JSONObject phoneState(PhoneAccessibilityService ax) throws Exception {
+        ax.sensitiveOnScreen();
         JSONObject o = new JSONObject();
         String pkg = ax.foregroundPackage();
         o.put("packageName", pkg == null ? "" : pkg);
@@ -187,7 +190,8 @@ final class A11yPortalTree {
         JSONObject fe = new JSONObject();
         if (focused != null) {
             ScreenTree.N n = ScreenTree.describe(focused);
-            fe.put("text", n.hidden ? "" : ScreenTree.clip(n.text, 200));
+            boolean hide = n.hidden || PhoneAccessibilityService.isProtectedNode(focused);
+            fe.put("text", hide ? "" : ScreenTree.clip(n.text, 200));
             fe.put("className", n.cls);
             fe.put("resourceId", n.resId);
             fe.put("editable", n.editable);

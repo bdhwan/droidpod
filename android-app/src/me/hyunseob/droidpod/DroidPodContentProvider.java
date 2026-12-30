@@ -50,6 +50,12 @@ public class DroidPodContentProvider extends ContentProvider {
         }
     }
 
+    private void guardNotPaused() throws BridgeException {
+        if (Prefs.isPaused(getContext())) {
+            throw BridgeException.guarded("paused", "DroidPod is paused on the phone.");
+        }
+    }
+
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
         enforceCaller();
@@ -65,18 +71,23 @@ public class DroidPodContentProvider extends ContentProvider {
                     response = LocalDeviceApi.version(getContext());
                     break;
                 case A11Y_TREE:
+                    guardNotPaused();
                     response = LocalDeviceApi.queryA11yTree();
                     break;
                 case A11Y_TREE_FULL:
+                    guardNotPaused();
                     response = LocalDeviceApi.queryA11yTreeFull(filter);
                     break;
                 case PHONE_STATE:
+                    guardNotPaused();
                     response = LocalDeviceApi.queryPhoneState();
                     break;
                 case STATE:
+                    guardNotPaused();
                     response = LocalDeviceApi.queryState();
                     break;
                 case STATE_FULL:
+                    guardNotPaused();
                     response = LocalDeviceApi.queryStateFull(filter);
                     break;
                 default:
@@ -105,21 +116,23 @@ public class DroidPodContentProvider extends ContentProvider {
     public Uri insert(Uri uri, ContentValues values) {
         enforceCaller();
         try {
+            guardNotPaused();
             DeviceApiResponse response;
             int match = MATCHER.match(uri);
             if (match == CLICK_INDEX) {
                 Integer index = values == null ? null : values.getAsInteger("index");
-                response = LocalDeviceApi.clickIndex(index == null ? 0 : index);
+                response = LocalDeviceApi.clickIndex(getContext(), index == null ? 0 : index);
             } else if (match == KEYBOARD) {
                 String action = uri.getLastPathSegment();
                 ContentValues v = values == null ? new ContentValues() : values;
                 if ("input".equals(action)) {
-                    response = LocalDeviceApi.keyboardInput(v.getAsString("base64_text"), bool(v, "clear", true));
+                    response = LocalDeviceApi.keyboardInput(getContext(), v.getAsString("base64_text"),
+                            bool(v, "clear", true));
                 } else if ("clear".equals(action)) {
-                    response = LocalDeviceApi.keyboardClear();
+                    response = LocalDeviceApi.keyboardClear(getContext());
                 } else if ("key".equals(action)) {
                     Integer code = v.getAsInteger("key_code");
-                    response = LocalDeviceApi.keyboardKey(code == null ? 0 : code);
+                    response = LocalDeviceApi.keyboardKey(getContext(), code == null ? 0 : code);
                 } else {
                     response = DeviceApiResponse.error("Unknown keyboard action");
                 }

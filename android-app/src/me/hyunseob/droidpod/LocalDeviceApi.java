@@ -23,6 +23,7 @@ final class LocalDeviceApi {
 
     static DeviceApiResponse queryA11yTree() throws Exception {
         PhoneAccessibilityService ax = requireAx();
+        guardPortalRead(ax);
         AccessibilityNodeInfo root = ax.activeRootForExport();
         Rect screen = screenRect(ax);
         return DeviceApiResponse.successArray(A11yPortalTree.buildFlatTree(root, screen));
@@ -30,6 +31,7 @@ final class LocalDeviceApi {
 
     static DeviceApiResponse queryA11yTreeFull(boolean filter) throws Exception {
         PhoneAccessibilityService ax = requireAx();
+        guardPortalRead(ax);
         AccessibilityNodeInfo root = ax.activeRootForExport();
         if (root == null) return DeviceApiResponse.error("No active window or root filtered out");
         Rect screen = screenRect(ax);
@@ -39,11 +41,14 @@ final class LocalDeviceApi {
     }
 
     static DeviceApiResponse queryPhoneState() throws Exception {
-        return DeviceApiResponse.successObject(A11yPortalTree.phoneState(requireAx()));
+        PhoneAccessibilityService ax = requireAx();
+        guardPortalRead(ax);
+        return DeviceApiResponse.successObject(A11yPortalTree.phoneState(ax));
     }
 
     static DeviceApiResponse queryState() throws Exception {
         PhoneAccessibilityService ax = requireAx();
+        guardPortalRead(ax);
         AccessibilityNodeInfo root = ax.activeRootForExport();
         return DeviceApiResponse.successObject(
                 A11yPortalTree.combinedState(root, screenRect(ax), true, true, ax));
@@ -51,25 +56,30 @@ final class LocalDeviceApi {
 
     static DeviceApiResponse queryStateFull(boolean filter) throws Exception {
         PhoneAccessibilityService ax = requireAx();
+        guardPortalRead(ax);
         AccessibilityNodeInfo root = ax.activeRootForExport();
         if (root == null) return DeviceApiResponse.error("No active window or root filtered out");
         return DeviceApiResponse.successObject(
                 A11yPortalTree.combinedState(root, screenRect(ax), filter, false, ax));
     }
 
-    static DeviceApiResponse keyboardInput(String base64Text, boolean clear) throws Exception {
+    static DeviceApiResponse keyboardInput(Context ctx, String base64Text, boolean clear) throws Exception {
+        guardPortalMutate(ctx);
         return KeyboardBridge.input(base64Text, clear);
     }
 
-    static DeviceApiResponse keyboardClear() throws Exception {
+    static DeviceApiResponse keyboardClear(Context ctx) throws Exception {
+        guardPortalMutate(ctx);
         return KeyboardBridge.input("", true);
     }
 
-    static DeviceApiResponse keyboardKey(int keyCode) throws Exception {
+    static DeviceApiResponse keyboardKey(Context ctx, int keyCode) throws Exception {
+        guardPortalMutate(ctx);
         return KeyboardBridge.key(keyCode, requireAx());
     }
 
-    static DeviceApiResponse clickIndex(int index) throws Exception {
+    static DeviceApiResponse clickIndex(Context ctx, int index) throws Exception {
+        guardPortalMutate(ctx);
         PhoneAccessibilityService ax = requireAx();
         A11yPortalTree.IndexedElement el = A11yPortalTree.findIndex(index);
         if (el == null) {
@@ -85,6 +95,20 @@ final class LocalDeviceApi {
         }
         return DeviceApiResponse.error(r.optString("error_code", "click_failed")
                 + ": " + r.optString("hint", ""));
+    }
+
+    private static void guardPortalRead(PhoneAccessibilityService ax) throws BridgeException {
+        String blocked = ax.sensitiveOnScreen();
+        if (blocked != null) throw BridgeException.blockedApp(blocked);
+    }
+
+    private static void guardPortalMutate(Context ctx) throws BridgeException {
+        if (Prefs.isPaused(ctx)) {
+            throw BridgeException.guarded("paused", "DroidPod is paused on the phone.");
+        }
+        PhoneAccessibilityService ax = requireAx();
+        ax.guardInput(false);
+        ax.guardScreen(true);
     }
 
     private static PhoneAccessibilityService requireAx() throws BridgeException {
